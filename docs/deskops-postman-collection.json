@@ -1,0 +1,310 @@
+{
+  "info": {
+    "_postman_id": "a6f4c9d2-8e14-4d30-9f11-deskops-p1-v100",
+    "name": "DeskOps Phase 1 API (v1.0.0)",
+    "description": "Complete Postman collection for DeskOps Phase 1 Ticketing Core (FR-1.01 to FR-1.08, CR-1, NFR-04/06/09).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://deskops-api-chcg.onrender.com" },
+    { "key": "accessToken", "value": "" },
+    { "key": "ticketId", "value": "" },
+    { "key": "duplicateTicketId", "value": "" },
+    { "key": "propertyId", "value": "" },
+    { "key": "unitId", "value": "" },
+    { "key": "technicianId", "value": "" },
+    { "key": "attachmentId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{accessToken}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health & Readiness",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "GET /ready",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/ready"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/v1/auth/login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) { pm.collectionVariables.set('accessToken', json.data.accessToken); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@greenfield.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "GET /api/v1/auth/me",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/refresh",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"<refresh_token>\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/refresh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Properties & Technicians",
+      "item": [
+        {
+          "name": "GET /api/v1/properties",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/properties"
+          }
+        },
+        {
+          "name": "GET /api/v1/properties/technicians",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/properties/technicians"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tickets & Lifecycle",
+      "item": [
+        {
+          "name": "GET /api/v1/tickets (Cursor Pagination)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tickets?limit=10"
+          }
+        },
+        {
+          "name": "POST /api/v1/tickets (Idempotency-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "demo-create-001" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{propertyId}}\",\n  \"unitId\": \"{{unitId}}\",\n  \"title\": \"Kitchen damp near pipe\",\n  \"description\": \"Damp patch spreading behind sink cabinet\",\n  \"category\": \"Plumbing\",\n  \"priority\": \"LOW\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets"
+          }
+        },
+        {
+          "name": "GET /api/v1/tickets/:id",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:id/triage",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"Plumbing\",\n  \"priority\": \"URGENT\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/triage"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:id/assign",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignedTechnicianId\": \"{{technicianId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/assign"
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:id/status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"notes\": \"Starting inspection on site\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/status"
+          }
+        },
+        {
+          "name": "POST /api/v1/tickets/:id/merge (CR-1)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"duplicateTicketId\": \"{{duplicateTicketId}}\",\n  \"reason\": \"Duplicate report for same issue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/merge"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "GET /api/v1/tickets/:id/comments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/comments"
+          }
+        },
+        {
+          "name": "POST /api/v1/tickets/:id/comments",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Technician dispatched for inspection.\",\n  \"visibility\": \"PUBLIC\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/comments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attachments",
+      "item": [
+        {
+          "name": "POST /api/v1/attachments/presigned-url",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticketId\": \"{{ticketId}}\",\n  \"fileName\": \"photo.png\",\n  \"fileSize\": 102400,\n  \"mimeType\": \"image/png\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/attachments/presigned-url"
+          }
+        },
+        {
+          "name": "POST /api/v1/attachments/:id/confirm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/attachments/{{attachmentId}}/confirm"
+          }
+        },
+        {
+          "name": "GET /api/v1/attachments/ticket/:ticketId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/attachments/ticket/{{ticketId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inbound Email Webhook",
+      "item": [
+        {
+          "name": "POST /api/v1/webhooks/inbound-email (New Ticket)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"resident@greenfield.com\",\n  \"to\": \"support@greenfield.com\",\n  \"subject\": \"Gas smell near hallway boiler\",\n  \"text\": \"Please check urgently.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/webhooks/inbound-email"
+          }
+        },
+        {
+          "name": "POST /api/v1/webhooks/inbound-email (Reply Threading)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"from\": \"resident@greenfield.com\",\n  \"subject\": \"Re: [TICK-10001] Follow up\",\n  \"text\": \"Added extra access instructions for the technician.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/webhooks/inbound-email"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin & Analytics",
+      "item": [
+        {
+          "name": "GET /api/v1/admin/audit",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/audit?limit=50"
+          }
+        },
+        {
+          "name": "GET /api/v1/admin/dlq",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/dlq"
+          }
+        },
+        {
+          "name": "GET /api/v1/analytics/summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/analytics/summary"
+          }
+        }
+      ]
+    }
+  ]
+}

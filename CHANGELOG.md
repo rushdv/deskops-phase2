@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to DeskOps are documented in this file using [Conventional Commits](https://www.conventionalcommits.org/) and Semantic Versioning.
+
+## [Unreleased] - v2.0.0 (Phase 2: SLA Engine & Routing)
+### Fixed (v1.0.0 Carry-Over Known Issues)
+- **KI-1.1:** Attached error listeners to `thumbnailQueue` and `emailQueue`, added offline test short-circuits, and enforced `organisationId` on `enqueueEmailJob` payloads (`server/src/lib/queues.ts`).
+- **KI-1.2:** Tightened strict `organisationId` filtering in `AdminService.listDeadLetterJobs()` and `replayDeadLetterJob()`, cleared race timeout timers in `finally`, and added offline test short-circuits (`server/src/services/admin.service.ts`, `server/tests/rbacAndOps.test.ts`).
+- **KI-1.3:** Fixed timer leak in `/ready` Redis ping timeout race via `finally` cleanup (`server/src/controllers/health.controller.ts`).
+- **KI-1.4:** Added `redis:7-alpine` service with healthcheck and default `REDIS_URL`/JWT env vars to `docker-compose.yml`.
+
+### Added (Week 1 Design & Planning)
+- Bootstrapped `rushdv/deskops-phase2` from `v1.0.0` baseline.
+- Added `## 21. Phase 2 requirements` (`FR-2.01`–`FR-2.08`, `CR-2`, `NFR-01`–`NFR-11`, `AC-2.1`–`AC-2.5`) to `docs/technical-design.md`.
+- Authored Phase 2 Technical Design Specification (`docs/technical-design-phase2.md`) covering SLA Prisma models, Fake Clock, BullMQ job list, JSON routing format, signed survey tokens, and the **Marigold Biomed Services** 24×7 1-hour life-critical rule.
+- Added `docs/adr/0003-sla-engine-fake-clock-and-routing.md`, `docs/phase2-roadmap.md`, and `docs/release-notes-v2.0.0-draft.md`.
+
+## [1.0.0] - 2026-12-05
+### Added
+- Multi-tenant PostgreSQL + Prisma schema (`organisations`, `properties`, `units`, `users`, `tickets`, `ticket_events`, `comments`, `attachments`, `watchers`, `notifications`) with composite tenant indexes.
+- JWT authentication, `resolveTenant` isolation middleware, and RBAC permission enforcement (`NFR-01`, `NFR-02`).
+- Strict `TicketStateMachine` with configurable reopen window and atomic assignment concurrency locking verified under 20 parallel requests (`FR-1.02`, `AC-1.2`).
+- Public and internal staff comments with server-side resident filtering (`FR-1.07`).
+- Change Request CR-1 duplicate ticket merge endpoint and Admin UI modal (`AC-1.4`).
+- Harrowfield Homes Trust client rule (`FR-1.08`, `AC-1.5`): auto-escalation of damp/gas/electrical hazards to `URGENT` and `HAZARD` technician skill gate before `IN_PROGRESS`.
+- S3/R2 presigned attachment upload flow, idempotent BullMQ thumbnail worker with graceful shutdown & DLQ replay, and `/health` + `/ready` probes (`FR-1.04`, `NFR-06`).
+- Authenticated Socket.io real-time updates with staff-isolated rooms (`FR-1.06`).
+- Admin Analytics Summary, Audit Trail (`NFR-09`), and Dead-Letter Queue (`NFR-06`) UI views.
+- Zod request validation, cursor pagination, `Idempotency-Key` support, OpenAPI `/docs`, Helmet, rate limiting, Pino structured JSON logs with `X-Request-Id`, Sentry integration, Gitleaks CI secret scanning, 37 automated Vitest tests (70.81% service coverage), and Playwright E2E journey test.
