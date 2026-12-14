@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: deskops-api
+    name: deskops-phase2-api
     runtime: node
     rootDir: server
     plan: free
@@ -32,7 +32,7 @@ services:
         sync: false
 
   - type: web
-    name: deskops-client
+    name: deskops-phase2-client
     runtime: static
     rootDir: client
     buildCommand: npm ci && npm run build
