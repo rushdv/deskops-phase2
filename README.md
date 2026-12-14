@@ -4,7 +4,7 @@ DeskOps is a multi-tenant service desk and maintenance ticketing platform built 
 
 - **Phase 2 Repository (`v2.0.0` target):** [https://github.com/rushdv/deskops-phase2](https://github.com/rushdv/deskops-phase2)
 - **Phase 1 Baseline Repository (`v1.0.0`):** [https://github.com/rushdv/deskops](https://github.com/rushdv/deskops)
-- **Assigned Client (Phase 2):** **Marigold Biomed Services** *(Life-critical equipment 24×7 1-hour first-response SLA)*
+- **Assigned Client (Phase 2):** **Sablewood Cold Storage** *(Per-warehouse cleaning/defrost shutdown windows pausing SLA clocks)*
 - **Delivery Owner:** Md. Shihab Shahriar Rashu (Solo Delivery)
 
 ## Phase 2 Focus (`LV-WD-DESKOPS-P2`)
@@ -14,7 +14,7 @@ Building on the `v1.0.0` multi-tenant ticketing core, Phase 2 adds:
 - **Delayed Breach & Escalation Jobs (`FR-2.03`, `AC-2.2`):** BullMQ delayed jobs at 75% (warning) and 100% (escalation) that cancel/reschedule on ticket updates and survive mid-job worker failures.
 - **Declarative JSON Routing, Dry-Run Tester & Team Assignment (`FR-2.04`–`FR-2.06`):** Ordered JSON routing rules, a dry-run rule tester UI/API, and round-robin / least-loaded team assignment.
 - **One-Click Satisfaction Surveys (`FR-2.07`):** Resolution surveys protected by signed, single-use tokens.
-- **Marigold Biomed Services Client Rule (`FR-2.08`, `AC-2.5`):** Life-critical equipment tickets (e.g., ventilators, oxygen lines) enforce a 1-hour first-response target on a 24×7 clock ignoring holidays.
+- **Sablewood Cold Storage Client Rule (`FR-2.08`, `AC-2.5`):** Each SLA clock pauses during the warehouse's own stored shutdown windows (not only `ON_HOLD` status), and tickets raised during a site shutdown start their clock at the shutdown end.
 - **Change Request CR-2 (`CR-2`, `AC-2.4`):** Urgent tickets raised between 22:00 and 07:00 page the on-call technician; non-urgent tickets wait for business hours.
 
 ## Tech Stack

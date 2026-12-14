@@ -1,13 +1,13 @@
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'DeskOps Multi-Tenant Service Desk API',
-    version: '1.0.0',
+    title: 'DeskOps Multi-Tenant Service Desk & SLA Engine API',
+    version: '2.0.0-alpha.1',
     description:
-      'Enterprise multi-tenant service desk and maintenance ticketing core platform for property and facilities management operations (Phase 1).',
+      'Enterprise multi-tenant service desk, SLA engine, business-hours calendar, warehouse shutdown, and ticketing platform (Phase 2).',
     contact: {
       name: 'DeskOps Engineering Team',
-      url: 'https://github.com/rushdv/deskops',
+      url: 'https://github.com/rushdv/deskops-phase2',
     },
   },
   servers: [
@@ -412,7 +412,15 @@ export const openApiSpec = {
         summary: 'Replay a Failed Dead-Letter Job (NFR-06)',
         tags: ['Admin'],
         parameters: [
-          { name: 'queueName', in: 'path', required: true, schema: { type: 'string', enum: ['thumbnailQueue', 'emailQueue'] } },
+          {
+            name: 'queueName',
+            in: 'path',
+            required: true,
+            schema: {
+              type: 'string',
+              enum: ['thumbnailQueue', 'emailQueue', 'slaWarningQueue', 'slaEscalationQueue'],
+            },
+          },
           { name: 'jobId', in: 'path', required: true, schema: { type: 'string' } },
         ],
         responses: {
@@ -427,6 +435,150 @@ export const openApiSpec = {
         tags: ['Admin'],
         responses: {
           '200': { description: 'Analytics summary returned' },
+        },
+      },
+    },
+    '/calendars': {
+      get: {
+        summary: 'List Business Calendars & Holidays (FR-2.01)',
+        tags: ['SLA & Calendars'],
+        responses: {
+          '200': { description: 'Tenant business calendars returned' },
+          '403': { description: 'Forbidden for RESIDENT' },
+        },
+      },
+      post: {
+        summary: 'Create Business Calendar (FR-2.01)',
+        tags: ['SLA & Calendars'],
+        responses: {
+          '201': { description: 'Business calendar created' },
+          '400': { description: 'ERR_VALIDATION_FAILED' },
+          '403': { description: 'Forbidden (ORGANISATION_ADMIN required)' },
+        },
+      },
+    },
+    '/calendars/{id}': {
+      get: {
+        summary: 'Get Business Calendar by ID',
+        tags: ['SLA & Calendars'],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'Calendar returned' },
+          '404': { description: 'Calendar not found or cross-tenant' },
+        },
+      },
+    },
+    '/calendars/{id}/holidays': {
+      post: {
+        summary: 'Add Holiday to Business Calendar (FR-2.01)',
+        tags: ['SLA & Calendars'],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '201': { description: 'Holiday added' },
+          '404': { description: 'Calendar not found or cross-tenant' },
+        },
+      },
+    },
+    '/calendars/{id}/holidays/{holidayId}': {
+      delete: {
+        summary: 'Delete Holiday from Business Calendar',
+        tags: ['SLA & Calendars'],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'holidayId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Holiday deleted' },
+          '404': { description: 'Holiday not found or cross-tenant' },
+        },
+      },
+    },
+    '/properties/{propertyId}/shutdown-windows': {
+      get: {
+        summary: 'List Per-Warehouse Shutdown Windows (FR-2.08 Sablewood Cold Storage)',
+        tags: ['SLA & Calendars'],
+        parameters: [{ name: 'propertyId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'Shutdown windows returned' },
+          '404': { description: 'Property not found or cross-tenant' },
+        },
+      },
+      post: {
+        summary: 'Create Per-Warehouse Shutdown Window (FR-2.08)',
+        tags: ['SLA & Calendars'],
+        parameters: [{ name: 'propertyId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '201': { description: 'Shutdown window created' },
+          '404': { description: 'Property not found or cross-tenant' },
+        },
+      },
+    },
+    '/properties/{propertyId}/shutdown-windows/{windowId}': {
+      delete: {
+        summary: 'Delete Per-Warehouse Shutdown Window',
+        tags: ['SLA & Calendars'],
+        parameters: [
+          { name: 'propertyId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'windowId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Shutdown window deleted' },
+          '404': { description: 'Shutdown window not found or cross-tenant' },
+        },
+      },
+    },
+    '/sla-policies': {
+      get: {
+        summary: 'List Tenant SLA Policies (FR-2.01)',
+        tags: ['SLA & Calendars'],
+        responses: {
+          '200': { description: 'SLA policies returned' },
+        },
+      },
+      post: {
+        summary: 'Create Tenant SLA Policy (FR-2.01)',
+        tags: ['SLA & Calendars'],
+        responses: {
+          '201': { description: 'SLA policy created' },
+          '400': { description: 'ERR_VALIDATION_FAILED' },
+        },
+      },
+    },
+    '/admin/clock': {
+      get: {
+        summary: 'Inspect ClockProvider State (FR-2.03, AC-2.1)',
+        tags: ['Admin', 'Fake Clock'],
+        responses: {
+          '200': { description: 'Current system/fake clock state returned' },
+        },
+      },
+    },
+    '/admin/clock/set': {
+      post: {
+        summary: 'Set Fake Clock Timestamp (Non-Production Only)',
+        tags: ['Admin', 'Fake Clock'],
+        responses: {
+          '200': { description: 'Fake clock timestamp updated' },
+          '403': { description: 'ERR_FAKE_CLOCK_DISABLED in production' },
+        },
+      },
+    },
+    '/admin/clock/advance': {
+      post: {
+        summary: 'Advance Fake Clock & Trigger SLA Recovery Sweep (AC-2.1, AC-2.2)',
+        tags: ['Admin', 'Fake Clock'],
+        responses: {
+          '200': { description: 'Fake clock advanced and sweep executed' },
+          '403': { description: 'ERR_FAKE_CLOCK_DISABLED in production' },
+        },
+      },
+    },
+    '/admin/clock/reset': {
+      post: {
+        summary: 'Reset Fake Clock Back to System Time',
+        tags: ['Admin', 'Fake Clock'],
+        responses: {
+          '200': { description: 'Clock reset to system mode' },
         },
       },
     },

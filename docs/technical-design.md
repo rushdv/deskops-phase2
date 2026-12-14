@@ -2,7 +2,7 @@
 ## Phase 1: Ticketing Core — Technical Design Document
 
 > [!NOTE]
-> **Phase 2 Specification:** For the active **Phase 2 (`v2.0.0`)** requirements summary, see [Section 21: Phase 2 requirements](#21-phase-2-requirements) below. For the full SLA data model, BullMQ job list, routing JSON schema, and **Marigold Biomed Services** client rule design, see [`docs/technical-design-phase2.md`](./technical-design-phase2.md) (`DESKOPS-TDD-P2-v1.0`).
+> **Phase 2 Specification:** For the active **Phase 2 (`v2.0.0`)** requirements summary, see [Section 21: Phase 2 requirements](#21-phase-2-requirements) below. For the full SLA data model, BullMQ job list, routing JSON schema, and **Sablewood Cold Storage** client rule design, see [`docs/technical-design-phase2.md`](./technical-design-phase2.md) (`DESKOPS-TDD-P2-v1.0`).
 
 **Document Identifier:** `DESKOPS-TDD-P1-v1.0`  
 **Document Status:** Final (Shipped `v1.0.0` — Reconciled with Production Implementation)  
@@ -890,10 +890,10 @@ This checklist serves as the formal review rubric for mentor sign-off on 14 Nove
 **Source Reference:** `LV-WD-DESKOPS-P2` (v1.0) — *DeskOps Phase 2: SLA Engine and Routing*  
 **Phase Period:** 7 December 2026 – 7 January 2027 (Target Release: `v2.0.0`)  
 **Solo Delivery Owner:** Md. Shihab Shahriar Rashu (`rushdv/deskops-phase2`)  
-**Assigned Client (`FR-2.08`):** **Marigold Biomed Services** *(Contact: Sunita Raghavan, Clinical Operations Manager)*  
+**Assigned Client (`FR-2.08`):** **Sablewood Cold Storage** *(Contact: Farhan Mistry, Operations Director)*  
 **Detailed Architecture & Schema Specification:** [`docs/technical-design-phase2.md`](./technical-design-phase2.md) (`DESKOPS-TDD-P2-v1.0`)
 
-Phase 2 extends the `v1.0.0` multi-tenant ticketing core with deterministic business-hours SLA tracking, pause/resume timers, delayed breach/escalation jobs, declarative JSON routing with dry-run testing, team assignment strategies, signed single-use satisfaction surveys, and the **Marigold Biomed Services** life-critical equipment SLA rule.
+Phase 2 extends the `v1.0.0` multi-tenant ticketing core with deterministic business-hours SLA tracking, pause/resume timers, delayed breach/escalation jobs, declarative JSON routing with dry-run testing, team assignment strategies, signed single-use satisfaction surveys, and the **Sablewood Cold Storage** per-warehouse shutdown window SLA rule.
 
 ### 21.1 Functional Requirements (`FR-2.01` to `FR-2.08`) & Change Request (`CR-2`)
 
@@ -906,7 +906,7 @@ Phase 2 extends the `v1.0.0` multi-tenant ticketing core with deterministic busi
 | **FR-2.05** | **Rule testing** | Provide an interactive dry-run tester API and UI where admins submit a sample ticket payload and inspect which ordered routing rule matches without altering live data. | **Module 3: Routing Engine** + **Module 5: Admin Config & Analytics UI** |
 | **FR-2.06** | **Assignment strategies** | Assign incoming tickets within a matched technician team automatically using either round-robin rotation or the least-loaded active technician. | **Module 3: Team Assignment Strategies** (`TechnicianTeam`, `TeamAssignmentService`) |
 | **FR-2.07** | **Satisfaction survey** | Send a post-resolution satisfaction survey containing a one-click rating link protected by a cryptographically signed, single-use token. | **Module 5: Satisfaction Surveys & Analytics UI** (`SatisfactionSurvey`, `survey-dispatch-queue`) |
-| **FR-2.08** | **Client-specific rule (Marigold Biomed Services)** | Enforce a 1-hour first-response SLA target running on a continuous 24×7 clock (ignoring business hours and holiday calendars) for life-critical medical equipment tickets (e.g., ventilators, oxygen lines), while keeping business-hours targets for all other tickets; covered by automated tests. | **Module 2: SLA Engine** + **Module 3: Life-Critical Classifier / Routing** |
+| **FR-2.08** | **Client-specific rule (Sablewood Cold Storage)** | Pause every SLA clock during the warehouse's own stored cleaning/defrost shutdown windows (in addition to `ON_HOLD` status), and start the SLA clock at the shutdown end when a ticket is raised during a site shutdown; covered by automated tests. | **Module 1 (Site Shutdown Windows)** + **Module 2 (SLA Calculator & Engine)** |
 | **CR-2** | **Change Request (Week 4)** | Urgent tickets raised between 22:00 and 07:00 must page the on-call technician immediately, while non-urgent tickets wait until business hours. | **Module 4: On-Call Escalation Worker** (`oncall-page-queue`) + **Module 5: On-Call Settings** |
 
 ### 21.2 Non-Functional Requirements (`NFR-01` to `NFR-11`)
@@ -933,4 +933,4 @@ Phase 2 extends the `v1.0.0` multi-tenant ticketing core with deterministic busi
 | **AC-2.2** | **Escalations survive a failure** | Worker is stopped mid-job; no warning or breach escalation is lost upon restart/recovery. | **Module 4 (BullMQ Delayed Jobs & Recovery Sweep Worker)** |
 | **AC-2.3** | **Performance and security evidence is provided** | `k6` load-test report (`p95 < 300 ms` @ 50 VUs) and OWASP ZAP scan report attached to the release notes. | **Platform 2 (OWASP ZAP)** & **Platform 4 (`k6` Performance)** |
 | **AC-2.4** | **Change request CR-2 is live** | Demonstrated on production (urgent 22:00–07:00 tickets page on-call tech; non-urgent wait for business hours), with the impact estimate in the release notes. | **Module 4 (On-Call Worker)** & **Module 5 (On-Call UI & Release Docs)** |
-| **AC-2.5** | **Client-specific requirement is extended to this Phase** | Automatic checks on LogicVeda and demonstration at the review verifying **Marigold Biomed Services** life-critical equipment tickets use a 1-hour 24×7 first-response SLA ignoring holidays. | **Module 2 (SLA Engine)** & **Module 3 (Life-Critical Routing)** |
+| **AC-2.5** | **Client-specific requirement is extended to this Phase** | Automatic checks on LogicVeda and demonstration at the review verifying **Sablewood Cold Storage** per-warehouse shutdown windows pause SLA clocks and delay ticket clock starts until shutdown end. | **Module 1 (Shutdown Windows)** & **Module 2 (SLA Engine)** |

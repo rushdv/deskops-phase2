@@ -16,6 +16,8 @@ services:
         value: "5000"
       - key: ENABLE_EMBEDDED_WORKER
         value: "true"
+      - key: ENABLE_FAKE_CLOCK
+        value: "false" # Set "true" only on non-production staging if Fake Clock API testing is enabled
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
