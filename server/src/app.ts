@@ -56,6 +56,11 @@ app.use(`${config.apiPrefix}/tickets`, ticketRoutes);
 import propertyRoutes from './routes/property.routes.js';
 app.use(`${config.apiPrefix}/properties`, propertyRoutes);
 
+// Business Calendar & SLA Policy Routes: /api/v1/calendars, /api/v1/sla-policies
+import { calendarRouter, slaPolicyRouter } from './routes/calendar.routes.js';
+app.use(`${config.apiPrefix}/calendars`, calendarRouter);
+app.use(`${config.apiPrefix}/sla-policies`, slaPolicyRouter);
+
 // Attachment Routes: /api/v1/attachments
 import attachmentRoutes from './routes/attachment.routes.js';
 app.use(`${config.apiPrefix}/attachments`, attachmentRoutes);

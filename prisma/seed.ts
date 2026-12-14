@@ -407,11 +407,347 @@ async function main() {
     },
   });
 
+  // ---------------------------------------------------------------------------
+  // Phase 2 Seed Data: Greenfield Business Calendar, Holidays & SLA Policies
+  // ---------------------------------------------------------------------------
+  console.log('[Seed] Seeding Greenfield Business Calendar & SLA Policies...');
+  const gfCalendar = await prisma.businessCalendar.upsert({
+    where: {
+      organisationId_name: {
+        organisationId: org.id,
+        name: 'Greenfield Standard Business Hours',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      name: 'Greenfield Standard Business Hours',
+      timezone: 'UTC',
+      isDefault: true,
+      weeklySchedule: {
+        sun: [],
+        mon: [{ start: '09:00', end: '17:00' }],
+        tue: [{ start: '09:00', end: '17:00' }],
+        wed: [{ start: '09:00', end: '17:00' }],
+        thu: [{ start: '09:00', end: '17:00' }],
+        fri: [{ start: '09:00', end: '17:00' }],
+        sat: [],
+      },
+    },
+  });
+
+  await prisma.businessHoliday.upsert({
+    where: {
+      calendarId_holidayDate: {
+        calendarId: gfCalendar.id,
+        holidayDate: new Date('2026-12-25T00:00:00.000Z'),
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      calendarId: gfCalendar.id,
+      name: 'Christmas Day',
+      holidayDate: new Date('2026-12-25T00:00:00.000Z'),
+      isRecurring: true,
+    },
+  });
+
+  const defaultPolicyMatrix: Array<{
+    priority: TicketPriority;
+    firstResponseTargetMinutes: number;
+    resolutionTargetMinutes: number;
+  }> = [
+    { priority: TicketPriority.URGENT, firstResponseTargetMinutes: 30, resolutionTargetMinutes: 240 },
+    { priority: TicketPriority.HIGH, firstResponseTargetMinutes: 60, resolutionTargetMinutes: 480 },
+    { priority: TicketPriority.MEDIUM, firstResponseTargetMinutes: 120, resolutionTargetMinutes: 960 },
+    { priority: TicketPriority.LOW, firstResponseTargetMinutes: 240, resolutionTargetMinutes: 1440 },
+  ];
+
+  for (const entry of defaultPolicyMatrix) {
+    await prisma.slaPolicy.upsert({
+      where: {
+        organisationId_name: {
+          organisationId: org.id,
+          name: `Greenfield ${entry.priority} SLA`,
+        },
+      },
+      update: {},
+      create: {
+        organisationId: org.id,
+        name: `Greenfield ${entry.priority} SLA`,
+        priority: entry.priority,
+        businessCalendarId: gfCalendar.id,
+        firstResponseTargetMinutes: entry.firstResponseTargetMinutes,
+        resolutionTargetMinutes: entry.resolutionTargetMinutes,
+        warningThresholdPercent: 75,
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Phase 2 Assigned Client (FR-2.08): Sablewood Cold Storage (Farhan Mistry)
+  // ---------------------------------------------------------------------------
+  console.log('[Seed] Seeding Sablewood Cold Storage Organisation...');
+  const sablewoodOrg = await prisma.organisation.upsert({
+    where: { slug: 'sablewood-cold-storage' },
+    update: {},
+    create: {
+      name: 'Sablewood Cold Storage',
+      slug: 'sablewood-cold-storage',
+      reopenWindowHours: 24,
+    },
+  });
+
+  const swCalendar = await prisma.businessCalendar.upsert({
+    where: {
+      organisationId_name: {
+        organisationId: sablewoodOrg.id,
+        name: 'Sablewood 24x7 Cold Operations',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      name: 'Sablewood 24x7 Cold Operations',
+      timezone: 'UTC',
+      isDefault: true,
+      weeklySchedule: {
+        sun: [{ start: '00:00', end: '24:00' }],
+        mon: [{ start: '00:00', end: '24:00' }],
+        tue: [{ start: '00:00', end: '24:00' }],
+        wed: [{ start: '00:00', end: '24:00' }],
+        thu: [{ start: '00:00', end: '24:00' }],
+        fri: [{ start: '00:00', end: '24:00' }],
+        sat: [{ start: '00:00', end: '24:00' }],
+      },
+    },
+  });
+
+  await prisma.businessHoliday.upsert({
+    where: {
+      calendarId_holidayDate: {
+        calendarId: swCalendar.id,
+        holidayDate: new Date('2026-12-25T00:00:00.000Z'),
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      calendarId: swCalendar.id,
+      name: 'Annual Cold Plant Maintenance Day',
+      holidayDate: new Date('2026-12-25T00:00:00.000Z'),
+      isRecurring: true,
+    },
+  });
+
+  const swNorth = await prisma.property.upsert({
+    where: {
+      organisationId_code: {
+        organisationId: sablewoodOrg.id,
+        code: 'SW-NORTH',
+      },
+    },
+    update: { businessCalendarId: swCalendar.id },
+    create: {
+      organisationId: sablewoodOrg.id,
+      name: 'Sablewood North Warehouse',
+      code: 'SW-NORTH',
+      address: '10 Cryo Logistics Way',
+      businessCalendarId: swCalendar.id,
+    },
+  });
+
+  const swSouth = await prisma.property.upsert({
+    where: {
+      organisationId_code: {
+        organisationId: sablewoodOrg.id,
+        code: 'SW-SOUTH',
+      },
+    },
+    update: { businessCalendarId: swCalendar.id },
+    create: {
+      organisationId: sablewoodOrg.id,
+      name: 'Sablewood South Warehouse',
+      code: 'SW-SOUTH',
+      address: '45 Subzero Terminal Rd',
+      businessCalendarId: swCalendar.id,
+    },
+  });
+
+  const swNorthBay = await prisma.unit.upsert({
+    where: {
+      propertyId_unitNumber: {
+        propertyId: swNorth.id,
+        unitNumber: 'Bay-N1',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      propertyId: swNorth.id,
+      unitNumber: 'Bay-N1',
+      floor: 'Ground',
+    },
+  });
+
+  await prisma.unit.upsert({
+    where: {
+      propertyId_unitNumber: {
+        propertyId: swSouth.id,
+        unitNumber: 'Bay-S1',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      propertyId: swSouth.id,
+      unitNumber: 'Bay-S1',
+      floor: 'Ground',
+    },
+  });
+
+  const existingNorthWin = await prisma.propertyShutdownWindow.findFirst({
+    where: { organisationId: sablewoodOrg.id, propertyId: swNorth.id, name: 'Nightly Defrost & Cleaning' },
+  });
+  if (!existingNorthWin) {
+    await prisma.propertyShutdownWindow.create({
+      data: {
+        organisationId: sablewoodOrg.id,
+        propertyId: swNorth.id,
+        name: 'Nightly Defrost & Cleaning',
+        startTime: '22:00',
+        endTime: '02:00',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        isActive: true,
+      },
+    });
+  }
+
+  const existingSouthWin = await prisma.propertyShutdownWindow.findFirst({
+    where: { organisationId: sablewoodOrg.id, propertyId: swSouth.id, name: 'Early-Morning Blast Chiller Defrost' },
+  });
+  if (!existingSouthWin) {
+    await prisma.propertyShutdownWindow.create({
+      data: {
+        organisationId: sablewoodOrg.id,
+        propertyId: swSouth.id,
+        name: 'Early-Morning Blast Chiller Defrost',
+        startTime: '01:00',
+        endTime: '04:00',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+        isActive: true,
+      },
+    });
+  }
+
+  for (const entry of defaultPolicyMatrix) {
+    await prisma.slaPolicy.upsert({
+      where: {
+        organisationId_name: {
+          organisationId: sablewoodOrg.id,
+          name: `Sablewood ${entry.priority} SLA`,
+        },
+      },
+      update: {},
+      create: {
+        organisationId: sablewoodOrg.id,
+        name: `Sablewood ${entry.priority} SLA`,
+        priority: entry.priority,
+        businessCalendarId: swCalendar.id,
+        firstResponseTargetMinutes: entry.firstResponseTargetMinutes,
+        resolutionTargetMinutes: entry.resolutionTargetMinutes,
+        warningThresholdPercent: 75,
+      },
+    });
+  }
+
+  await prisma.user.upsert({
+    where: {
+      organisationId_email: {
+        organisationId: sablewoodOrg.id,
+        email: 'admin@sablewood.com',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      email: 'admin@sablewood.com',
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      name: 'Farhan Mistry',
+      roleId: adminRole.id,
+    },
+  });
+
+  const swTech = await prisma.user.upsert({
+    where: {
+      organisationId_email: {
+        organisationId: sablewoodOrg.id,
+        email: 'tech@sablewood.com',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      email: 'tech@sablewood.com',
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      name: 'Rohan Refrigeration Tech',
+      roleId: techRole.id,
+    },
+  });
+
+  await prisma.technicianProfile.upsert({
+    where: { userId: swTech.id },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      userId: swTech.id,
+      phone: '+1-555-0201',
+      maxActiveTickets: 6,
+      skills: {
+        create: [{ skill: TechTradeSkill.HVAC }, { skill: TechTradeSkill.ELECTRICAL }],
+      },
+      coverages: {
+        create: [{ propertyId: swNorth.id }, { propertyId: swSouth.id }],
+      },
+    },
+  });
+
+  const swResident = await prisma.user.upsert({
+    where: {
+      organisationId_email: {
+        organisationId: sablewoodOrg.id,
+        email: 'resident@sablewood.com',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      email: 'resident@sablewood.com',
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      name: 'Meera Warehouse Supervisor',
+      roleId: residentRole.id,
+    },
+  });
+
+  await prisma.residentProfile.upsert({
+    where: { userId: swResident.id },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      userId: swResident.id,
+      unitId: swNorthBay.id,
+    },
+  });
+
   console.log('[Seed] Seeding completed successfully!');
   console.log('[Seed] Credentials for Demonstration:');
-  console.log('   Admin:      admin@greenfield.com     / Password123!');
-  console.log('   Technician: tech@greenfield.com      / Password123!');
-  console.log('   Resident:   resident@greenfield.com  / Password123!');
+  console.log('   Greenfield Admin:      admin@greenfield.com     / Password123!');
+  console.log('   Greenfield Technician: tech@greenfield.com      / Password123!');
+  console.log('   Greenfield Resident:   resident@greenfield.com  / Password123!');
+  console.log('   Sablewood Admin:       admin@sablewood.com      / Password123!');
+  console.log('   Sablewood Technician:  tech@sablewood.com       / Password123!');
+  console.log('   Sablewood Resident:    resident@sablewood.com   / Password123!');
 }
 
 main()

@@ -40,6 +40,24 @@ enum TicketEventType {
   COMMENT_ADDED
   ATTACHMENT_ADDED
   TICKET_MERGED
+  SLA_ATTACHED
+  SLA_PAUSED
+  SLA_RESUMED
+  SLA_WARNING
+  SLA_BREACHED
+  TICKET_ESCALATED
+  TICKET_ROUTED
+  SURVEY_SENT
+  SURVEY_SUBMITTED
+  ONCALL_PAGED
+}
+
+enum SlaBreachStatus {
+  ON_TRACK
+  WARNING
+  BREACHED
+  PAUSED
+  MET
 }
 
 enum CommentVisibility {
@@ -84,8 +102,13 @@ model Organisation {
   ticketEvents       TicketEvent[]
   comments           Comment[]
   attachments        Attachment[]
-  watchers           Watcher[]
-  notifications      Notification[]
+  watchers                Watcher[]
+  notifications           Notification[]
+  businessCalendars       BusinessCalendar[]
+  businessHolidays        BusinessHoliday[]
+  propertyShutdownWindows PropertyShutdownWindow[]
+  slaPolicies             SlaPolicy[]
+  ticketSlas              TicketSla[]
 
   @@map("organisations")
 }
@@ -132,21 +155,26 @@ model User {
 // -----------------------------------------------------------------------------
 
 model Property {
-  id             String                       @id @default(uuid())
-  organisationId String
-  organisation   Organisation                 @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  name           String
-  code           String
-  address        String
-  createdAt      DateTime                     @default(now())
-  updatedAt      DateTime                     @updatedAt
+  id                 String                       @id @default(uuid())
+  organisationId     String
+  organisation       Organisation                 @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name               String
+  code               String
+  address            String
+  businessCalendarId String?
+  businessCalendar   BusinessCalendar?            @relation(fields: [businessCalendarId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
 
-  units          Unit[]
-  technicians    PropertyTechnicianCoverage[]
-  tickets        Ticket[]
+  units              Unit[]
+  technicians        PropertyTechnicianCoverage[]
+  tickets            Ticket[]
+  shutdownWindows    PropertyShutdownWindow[]
+  slaPolicies        SlaPolicy[]
 
   @@unique([organisationId, code])
   @@index([organisationId])
+  @@index([organisationId, businessCalendarId])
   @@map("properties")
 }
 
@@ -253,6 +281,7 @@ model Ticket {
   priority             TicketPriority @default(MEDIUM)
   status               TicketStatus   @default(NEW)
   mergedIntoTicketId   String?
+  firstRespondedAt     DateTime?
   resolvedAt           DateTime?
   closedAt             DateTime?
   createdAt            DateTime       @default(now())
@@ -262,6 +291,7 @@ model Ticket {
   comments             Comment[]
   attachments          Attachment[]
   watchers             Watcher[]
+  sla                  TicketSla?
 
   @@unique([organisationId, ticketNumber])
   @@index([organisationId, status])
@@ -358,4 +388,122 @@ model Notification {
 
   @@index([organisationId, recipientId, isRead])
   @@map("notifications")
+}
+
+// -----------------------------------------------------------------------------
+// Phase 2: Business Calendars, Holidays, Site Shutdowns & SLA Tracking
+// -----------------------------------------------------------------------------
+
+model BusinessCalendar {
+  id             String            @id @default(uuid())
+  organisationId String
+  organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  timezone       String            @default("UTC")
+  isDefault      Boolean           @default(false)
+  weeklySchedule Json
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  holidays       BusinessHoliday[]
+  properties     Property[]
+  slaPolicies    SlaPolicy[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId, isDefault])
+  @@map("business_calendars")
+}
+
+model BusinessHoliday {
+  id             String           @id @default(uuid())
+  organisationId String
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  calendarId     String
+  calendar       BusinessCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  name           String
+  holidayDate    DateTime         @db.Date
+  isRecurring    Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+
+  @@unique([calendarId, holidayDate])
+  @@index([organisationId, calendarId])
+  @@map("business_holidays")
+}
+
+model PropertyShutdownWindow {
+  id             String       @id @default(uuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name           String
+  startTime      String       // "HH:mm" in site calendar timezone
+  endTime        String       // "HH:mm"; if <= startTime, crosses midnight into next day
+  daysOfWeek     Int[]        @default([0, 1, 2, 3, 4, 5, 6])
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organisationId, propertyId, isActive])
+  @@map("property_shutdown_windows")
+}
+
+model SlaPolicy {
+  id                         String           @id @default(uuid())
+  organisationId             String
+  organisation               Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name                       String
+  propertyId                 String?
+  property                   Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  category                   String?
+  priority                   TicketPriority
+  businessCalendarId         String
+  businessCalendar           BusinessCalendar @relation(fields: [businessCalendarId], references: [id])
+  firstResponseTargetMinutes Int
+  resolutionTargetMinutes    Int
+  warningThresholdPercent    Int              @default(75)
+  isActive                   Boolean          @default(true)
+  createdAt                  DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+
+  ticketSlas                 TicketSla[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId, priority, category, isActive])
+  @@map("sla_policies")
+}
+
+model TicketSla {
+  id                       String          @id @default(uuid())
+  organisationId           String
+  organisation             Organisation    @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  ticketId                 String          @unique
+  ticket                   Ticket          @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  policyId                 String
+  policy                   SlaPolicy       @relation(fields: [policyId], references: [id])
+  version                  Int             @default(1)
+  firstResponseTargetMins  Int
+  resolutionTargetMins     Int
+  startedAt                DateTime
+  effectiveStartedAt       DateTime
+  firstResponseWarningAt   DateTime?
+  firstResponseDueAt       DateTime
+  firstRespondedAt         DateTime?
+  firstResponseStatus      SlaBreachStatus @default(ON_TRACK)
+  resolutionWarningAt      DateTime?
+  resolutionDueAt          DateTime
+  resolvedAt               DateTime?
+  resolutionStatus         SlaBreachStatus @default(ON_TRACK)
+  pausedAt                 DateTime?
+  totalPausedBusinessMins  Int             @default(0)
+  firstResponseWarnJobId   String?
+  firstResponseBreachJobId String?
+  resolutionWarnJobId      String?
+  resolutionBreachJobId    String?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+
+  @@index([organisationId, firstResponseStatus, firstResponseDueAt])
+  @@index([organisationId, resolutionStatus, resolutionDueAt])
+  @@map("ticket_slas")
 }
