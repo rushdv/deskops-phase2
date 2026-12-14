@@ -2,6 +2,7 @@ import { CommentVisibility, RoleName, TicketEventType } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { emitTicketEvent } from '../lib/socket.js';
 import { TenantContext, UserSessionPayload } from '../types/auth.js';
+import { SlaService } from './sla.service.js';
 
 export interface CreateCommentDTO {
   content: string;
@@ -120,7 +121,12 @@ export class CommentService {
       });
 
       return comment;
-    }).then((comment) => {
+    }).then(async (comment) => {
+      if (user.role !== RoleName.RESIDENT) {
+        await SlaService.syncSlaOnTicketChange(tenant.organisationId, ticket.id, user.userId, {
+          firstResponded: true,
+        });
+      }
       emitTicketEvent(
         tenant.organisationId,
         ticket.id,

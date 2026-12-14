@@ -1,12 +1,23 @@
 import prisma from '../lib/prisma.js';
 import { TenantContext } from '../types/auth.js';
-import { thumbnailQueue, emailQueue } from '../lib/queues.js';
+import {
+  thumbnailQueue,
+  emailQueue,
+  slaWarningQueue,
+  slaEscalationQueue,
+} from '../lib/queues.js';
 import { getRedisClient } from '../lib/redis.js';
 import { RoleName } from '@prisma/client';
 
+export type SupportedQueueName =
+  | 'thumbnailQueue'
+  | 'emailQueue'
+  | 'slaWarningQueue'
+  | 'slaEscalationQueue';
+
 export interface DeadLetterJobView {
   id: string;
-  queue: 'thumbnailQueue' | 'emailQueue';
+  queue: SupportedQueueName;
   name: string;
   failedReason: string;
   attemptsMade: number;
@@ -68,14 +79,19 @@ export class AdminService {
         timeoutId = setTimeout(() => reject(new Error('Redis DLQ timeout')), 1200);
       });
 
-      const [thumbFailed, emailFailed] = await Promise.race([
-        Promise.all([thumbnailQueue.getFailed(0, 50), emailQueue.getFailed(0, 50)]),
+      const [thumbFailed, emailFailed, warnFailed, escFailed] = await Promise.race([
+        Promise.all([
+          thumbnailQueue.getFailed(0, 50),
+          emailQueue.getFailed(0, 50),
+          slaWarningQueue.getFailed(0, 50),
+          slaEscalationQueue.getFailed(0, 50),
+        ]),
         timeout,
       ]);
 
       const formatJobs = (
         jobs: typeof thumbFailed,
-        queue: 'thumbnailQueue' | 'emailQueue'
+        queue: SupportedQueueName
       ): DeadLetterJobView[] =>
         jobs
           .filter((j) => {
@@ -95,7 +111,12 @@ export class AdminService {
 
       return {
         redisAvailable: true,
-        jobs: [...formatJobs(thumbFailed, 'thumbnailQueue'), ...formatJobs(emailFailed, 'emailQueue')],
+        jobs: [
+          ...formatJobs(thumbFailed, 'thumbnailQueue'),
+          ...formatJobs(emailFailed, 'emailQueue'),
+          ...formatJobs(warnFailed, 'slaWarningQueue'),
+          ...formatJobs(escFailed, 'slaEscalationQueue'),
+        ],
       };
     } catch {
       return {
@@ -122,6 +143,10 @@ export class AdminService {
         ? thumbnailQueue
         : queueName === 'emailQueue'
         ? emailQueue
+        : queueName === 'slaWarningQueue'
+        ? slaWarningQueue
+        : queueName === 'slaEscalationQueue'
+        ? slaEscalationQueue
         : null;
 
     if (!queue) {

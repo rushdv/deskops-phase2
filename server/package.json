@@ -10,6 +10,8 @@
     "start": "node dist/index.js",
     "worker": "tsx src/workers/thumbnail.worker.ts",
     "worker:prod": "node dist/workers/thumbnail.worker.js",
+    "worker:sla": "tsx src/workers/sla.worker.ts",
+    "worker:sla:prod": "node dist/workers/sla.worker.js",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",

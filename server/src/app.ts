@@ -14,8 +14,11 @@ import { requireRoles } from './middleware/rbac.middleware.js';
 import { getAnalyticsSummary } from './controllers/admin.controller.js';
 import { RoleName } from '@prisma/client';
 import { errorHandler } from './middleware/errorHandler.js';
+import { registerClockAdvanceSweepHook } from './controllers/clock.controller.js';
+import { runSlaRecoverySweep } from './workers/sla.worker.js';
 
 initBackendSentry();
+registerClockAdvanceSweepHook(runSlaRecoverySweep);
 
 const app: Express = express();
 

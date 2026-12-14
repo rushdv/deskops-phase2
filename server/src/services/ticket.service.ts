@@ -5,6 +5,8 @@ import { emitTicketEvent } from '../lib/socket.js';
 import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
+import { SlaService } from './sla.service.js';
+import { clock } from '../lib/clock.js';
 
 export interface CreateTicketDTO {
   propertyId: string;
@@ -57,8 +59,8 @@ export class TicketService {
 
     const ticketNumber = await this.generateTicketNumber(tenant.organisationId);
 
-    return prisma.$transaction(async (tx) => {
-      const ticket = await tx.ticket.create({
+    const { ticket, ticketSla } = await prisma.$transaction(async (tx) => {
+      const created = await tx.ticket.create({
         data: {
           organisationId: tenant.organisationId,
           ticketNumber,
@@ -82,7 +84,7 @@ export class TicketService {
       await tx.ticketEvent.create({
         data: {
           organisationId: tenant.organisationId,
-          ticketId: ticket.id,
+          ticketId: created.id,
           actorId: user.userId,
           eventType: TicketEventType.STATUS_CHANGE,
           fromStatus: null,
@@ -96,16 +98,28 @@ export class TicketService {
         },
       });
 
-      return ticket;
-    }).then((ticket) => {
-      emitTicketEvent(tenant.organisationId, ticket.id, 'ticket:created', {
-        ticketId: ticket.id,
-        ticketNumber: ticket.ticketNumber,
-        status: ticket.status,
-        priority: ticket.priority,
-      });
-      return ticket;
+      const attachedSla = await SlaService.attachSlaForTicket(
+        tx,
+        tenant.organisationId,
+        created,
+        user.userId
+      );
+
+      return { ticket: created, ticketSla: attachedSla };
     });
+
+    if (ticketSla) {
+      await SlaService.scheduleTicketSlaJobs(ticketSla);
+    }
+
+    emitTicketEvent(tenant.organisationId, ticket.id, 'ticket:created', {
+      ticketId: ticket.id,
+      ticketNumber: ticket.ticketNumber,
+      status: ticket.status,
+      priority: ticket.priority,
+    });
+
+    return ticket;
   }
 
   static async listTickets(
@@ -155,6 +169,7 @@ export class TicketService {
         unit: true,
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTechnician: { select: { id: true, name: true, email: true } },
+        sla: true,
         events: {
           orderBy: { createdAt: 'asc' },
           include: {
@@ -227,7 +242,13 @@ export class TicketService {
       });
 
       return updated;
-    }).then((updated) => {
+    }).then(async (updated) => {
+      await SlaService.syncSlaOnTicketChange(tenant.organisationId, updated.id, user.userId, {
+        previousStatus: ticket.status,
+        newStatus: TicketStatus.TRIAGED,
+        priorityChanged: ticket.priority !== dto.priority,
+        firstResponded: true,
+      });
       emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
         ticketId: updated.id,
         status: updated.status,
@@ -317,7 +338,12 @@ export class TicketService {
       });
 
       return updated;
-    }).then((updated) => {
+    }).then(async (updated) => {
+      await SlaService.syncSlaOnTicketChange(tenant.organisationId, updated.id, user.userId, {
+        previousStatus: TicketStatus.TRIAGED,
+        newStatus: TicketStatus.ASSIGNED,
+        firstResponded: true,
+      });
       emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
         ticketId: updated.id,
         status: updated.status,
@@ -395,9 +421,9 @@ export class TicketService {
     };
 
     if (targetStatus === TicketStatus.RESOLVED) {
-      updateData.resolvedAt = new Date();
+      updateData.resolvedAt = clock.now();
     } else if (targetStatus === TicketStatus.CLOSED) {
-      updateData.closedAt = new Date();
+      updateData.closedAt = clock.now();
     }
 
     return prisma.$transaction(async (tx) => {
@@ -422,7 +448,12 @@ export class TicketService {
       });
 
       return updated;
-    }).then((updated) => {
+    }).then(async (updated) => {
+      await SlaService.syncSlaOnTicketChange(tenant.organisationId, updated.id, user.userId, {
+        previousStatus: ticket.status,
+        newStatus: targetStatus,
+        firstResponded: user.role !== RoleName.RESIDENT,
+      });
       emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
         ticketId: updated.id,
         status: updated.status,
@@ -560,7 +591,16 @@ export class TicketService {
         primaryTicket: updatedPrimary,
         duplicateTicket: closedDuplicate,
       };
-    }).then((result) => {
+    }).then(async (result) => {
+      await SlaService.syncSlaOnTicketChange(
+        tenant.organisationId,
+        result.duplicateTicket.id,
+        user.userId,
+        {
+          previousStatus: duplicateTicket.status,
+          newStatus: TicketStatus.CLOSED,
+        }
+      );
       emitTicketEvent(tenant.organisationId, result.primaryTicket.id, 'ticket:merged', {
         primaryTicketId: result.primaryTicket.id,
         duplicateTicketId: result.duplicateTicket.id,
