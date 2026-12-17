@@ -7,7 +7,7 @@ DeskOps is a multi-tenant service desk and maintenance ticketing platform built 
 - **Assigned Client (Phase 2):** **Sablewood Cold Storage** *(Per-warehouse cleaning/defrost shutdown windows pausing SLA clocks)*
 - **Delivery Owner:** Md. Shihab Shahriar Rashu (Solo Delivery)
 
-## Phase 2 Focus (`LV-WD-DESKOPS-P2`)
+## Phase 2 Focus (`LV-WD-DESKOPS-P2`) 
 Building on the `v1.0.0` multi-tenant ticketing core, Phase 2 adds:
 - **SLA Policies & Business-Hours Calendars (`FR-2.01`):** First-response and resolution targets per property, category, and priority using tenant working hours and holiday calendars.
 - **SLA Clock Pause/Resume & Fake Clock (`FR-2.02`, `AC-2.1`):** Automatic pause on `ON_HOLD`, resume recalculation, and a non-production `ClockProvider` (`FakeClock`) for deterministic multi-day weekend/holiday testing.
