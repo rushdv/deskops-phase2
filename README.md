@@ -6,7 +6,7 @@ DeskOps is a multi-tenant service desk and maintenance ticketing platform built 
 - **Phase 1 Baseline Repository (`v1.0.0`):** [https://github.com/rushdv/deskops](https://github.com/rushdv/deskops)
 - **Assigned Client (Phase 2):** **Sablewood Cold Storage** *(Per-warehouse cleaning/defrost shutdown windows pausing SLA clocks)*
 - **Delivery Owner:** Md. Shihab Shahriar Rashu (Solo Delivery)
-
+. 
 ## Phase 2 Focus (`LV-WD-DESKOPS-P2`) 
 Building on the `v1.0.0` multi-tenant ticketing core, Phase 2 adds:
 - **SLA Policies & Business-Hours Calendars (`FR-2.01`):** First-response and resolution targets per property, category, and priority using tenant working hours and holiday calendars.
