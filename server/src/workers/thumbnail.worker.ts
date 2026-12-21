@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Worker, Job } from 'bullmq';
 import { getRedisClient } from '../lib/redis.js';
+import { BULLMQ_PREFIX } from '../lib/queues.js';
 import prisma from '../lib/prisma.js';
 
 export interface ThumbnailJobPayload {
@@ -60,6 +61,7 @@ export const processThumbnailJob = async (job: Job<ThumbnailJobPayload>): Promis
 export const startThumbnailWorker = (): Worker<ThumbnailJobPayload> => {
   const worker = new Worker<ThumbnailJobPayload>('thumbnailQueue', processThumbnailJob, {
     connection: getRedisClient(),
+    prefix: BULLMQ_PREFIX,
     concurrency: 5,
     lockDuration: 30000,
     stalledInterval: 15000,

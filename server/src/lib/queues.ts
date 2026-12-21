@@ -41,33 +41,41 @@ export interface SlaJobPayload {
   slaVersion: number;
 }
 
+// Default Redis key prefix isolating Phase 2 BullMQ queues from Phase 1 (`bull:*`) on shared free-tier Redis
+export const BULLMQ_PREFIX = process.env.BULLMQ_PREFIX || 'deskops-p2';
+
 // 1. Thumbnail generation queue (FR-1.04)
 export const thumbnailQueue = new Queue('thumbnailQueue', {
   connection: getRedisClient(),
+  prefix: BULLMQ_PREFIX,
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
 });
 
 // 2. Email notification & inbound parsing queue (FR-1.05)
 export const emailQueue = new Queue('emailQueue', {
   connection: getRedisClient(),
+  prefix: BULLMQ_PREFIX,
   defaultJobOptions: DEFAULT_JOB_OPTIONS,
 });
 
 // 3. Delayed 75% SLA warning queue (FR-2.03)
 export const slaWarningQueue = new Queue('slaWarningQueue', {
   connection: getRedisClient(),
+  prefix: BULLMQ_PREFIX,
   defaultJobOptions: SLA_JOB_OPTIONS,
 });
 
 // 4. Delayed 100% SLA breach & escalation queue (FR-2.03)
 export const slaEscalationQueue = new Queue('slaEscalationQueue', {
   connection: getRedisClient(),
+  prefix: BULLMQ_PREFIX,
   defaultJobOptions: SLA_JOB_OPTIONS,
 });
 
 // 5. SLA recovery sweep queue for crash/restart resilience (AC-2.2)
 export const slaRecoverySweepQueue = new Queue('slaRecoverySweepQueue', {
   connection: getRedisClient(),
+  prefix: BULLMQ_PREFIX,
   defaultJobOptions: SLA_JOB_OPTIONS,
 });
 

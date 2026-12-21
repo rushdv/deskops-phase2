@@ -5,7 +5,7 @@ import prisma from '../lib/prisma.js';
 import { getRedisClient } from '../lib/redis.js';
 import { emitTicketEvent } from '../lib/socket.js';
 import { clock } from '../lib/clock.js';
-import { SlaJobPayload, SlaMetricType, enqueueSlaRecoverySweep } from '../lib/queues.js';
+import { BULLMQ_PREFIX, SlaJobPayload, SlaMetricType, enqueueSlaRecoverySweep } from '../lib/queues.js';
 import { registerClockAdvanceSweepHook } from '../controllers/clock.controller.js';
 
 export interface SlaJobResult {
@@ -343,6 +343,7 @@ export const startSlaWorkers = (): { close: () => Promise<void> } => {
 
   const warningWorker = new Worker<SlaJobPayload>('slaWarningQueue', processSlaWarningJob, {
     connection,
+    prefix: BULLMQ_PREFIX,
     concurrency: 5,
     lockDuration: 30000,
     stalledInterval: 15000,
@@ -350,6 +351,7 @@ export const startSlaWorkers = (): { close: () => Promise<void> } => {
 
   const escalationWorker = new Worker<SlaJobPayload>('slaEscalationQueue', processSlaEscalationJob, {
     connection,
+    prefix: BULLMQ_PREFIX,
     concurrency: 5,
     lockDuration: 30000,
     stalledInterval: 15000,
@@ -358,7 +360,7 @@ export const startSlaWorkers = (): { close: () => Promise<void> } => {
   const sweepWorker = new Worker(
     'slaRecoverySweepQueue',
     async (job) => runSlaRecoverySweep((job.data?.reason as 'STARTUP' | 'INTERVAL' | 'FAKE_CLOCK') ?? 'INTERVAL'),
-    { connection, concurrency: 1 }
+    { connection, prefix: BULLMQ_PREFIX, concurrency: 1 }
   );
 
   // Trigger startup recovery sweep + 60s safety-net sweep

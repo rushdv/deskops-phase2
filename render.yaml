@@ -22,6 +22,8 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      - key: BULLMQ_PREFIX
+        value: deskops-p2
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
