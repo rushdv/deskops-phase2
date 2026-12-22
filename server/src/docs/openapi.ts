@@ -2,7 +2,7 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'DeskOps Multi-Tenant Service Desk & SLA Engine API',
-    version: '2.0.0-alpha.1',
+    version: '2.0.0-beta.1',
     description:
       'Enterprise multi-tenant service desk, SLA engine, business-hours calendar, warehouse shutdown, and ticketing platform (Phase 2).',
     contact: {
@@ -580,6 +580,85 @@ export const openApiSpec = {
         responses: {
           '200': { description: 'Clock reset to system mode' },
         },
+      },
+    },
+    '/routing-rules': {
+      get: {
+        summary: 'List Ordered JSON Routing Rules (FR-2.04)',
+        tags: ['Routing & Teams'],
+        responses: { '200': { description: 'Routing rules returned' }, '403': { description: 'Forbidden' } },
+      },
+      post: {
+        summary: 'Create JSON Routing Rule (FR-2.04)',
+        tags: ['Routing & Teams'],
+        responses: { '201': { description: 'Routing rule created' }, '400': { description: 'ERR_VALIDATION_FAILED' } },
+      },
+    },
+    '/routing-rules/dry-run': {
+      post: {
+        summary: 'Dry-Run Sample Ticket Against Active Routing Rules (FR-2.05)',
+        tags: ['Routing & Teams'],
+        responses: { '200': { description: 'Read-only matched rule & evaluation trace' } },
+      },
+    },
+    '/teams': {
+      get: {
+        summary: 'List Technician Teams & Members (FR-2.06)',
+        tags: ['Routing & Teams'],
+        responses: { '200': { description: 'Teams returned' } },
+      },
+      post: {
+        summary: 'Create Technician Team (ROUND_ROBIN or LEAST_LOADED)',
+        tags: ['Routing & Teams'],
+        responses: { '201': { description: 'Team created' } },
+      },
+    },
+    '/teams/{id}/members': {
+      post: {
+        summary: 'Add Technician to Team (FR-2.06)',
+        tags: ['Routing & Teams'],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: { '201': { description: 'Member added' }, '404': { description: 'Team or technician not found' } },
+      },
+    },
+    '/tickets/{id}/auto-assign': {
+      post: {
+        summary: 'Auto-Assign Ticket via Team Strategy (ROUND_ROBIN / LEAST_LOADED)',
+        tags: ['Tickets', 'Routing & Teams'],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'Ticket auto-assigned safely under row lock' },
+          '422': { description: 'ERR_ILLEGAL_STATE_TRANSITION' },
+        },
+      },
+    },
+    '/surveys/rate': {
+      get: {
+        summary: 'One-Click Satisfaction Survey Rating (Signed Single-Use Token, FR-2.07)',
+        tags: ['Surveys'],
+        parameters: [
+          { name: 'token', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'rating', in: 'query', required: true, schema: { type: 'integer', minimum: 1, maximum: 5 } },
+        ],
+        responses: {
+          '200': { description: 'Rating submitted' },
+          '401': { description: 'ERR_INVALID_SURVEY_TOKEN' },
+          '410': { description: 'ERR_SURVEY_TOKEN_USED_OR_EXPIRED' },
+        },
+      },
+    },
+    '/surveys/submit': {
+      post: {
+        summary: 'Submit Satisfaction Survey Rating with Optional Comment (FR-2.07)',
+        tags: ['Surveys'],
+        responses: { '200': { description: 'Rating recorded' }, '410': { description: 'Token already used/expired' } },
+      },
+    },
+    '/surveys': {
+      get: {
+        summary: 'List Tenant Satisfaction Surveys (Admin)',
+        tags: ['Surveys'],
+        responses: { '200': { description: 'Tenant surveys returned' }, '403': { description: 'Forbidden' } },
       },
     },
   },

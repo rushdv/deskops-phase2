@@ -68,6 +68,14 @@ app.use(`${config.apiPrefix}/sla-policies`, slaPolicyRouter);
 import routingRoutes from './routes/routing.routes.js';
 app.use(`${config.apiPrefix}/routing-rules`, routingRoutes);
 
+// Technician Teams Routes: /api/v1/teams (FR-2.06)
+import teamRoutes from './routes/team.routes.js';
+app.use(`${config.apiPrefix}/teams`, teamRoutes);
+
+// Signed Single-Use Satisfaction Surveys Routes: /api/v1/surveys (FR-2.07)
+import surveyRoutes from './routes/survey.routes.js';
+app.use(`${config.apiPrefix}/surveys`, surveyRoutes);
+
 // Attachment Routes: /api/v1/attachments
 import attachmentRoutes from './routes/attachment.routes.js';
 app.use(`${config.apiPrefix}/attachments`, attachmentRoutes);

@@ -28,10 +28,10 @@ During the `v1.0.0` Phase 1 handover and Week 1 audit, four operational/correctn
 - [x] **FR-2.01 SLA policies & calendars (Week 2 Foundation):** `BusinessCalendar`, `BusinessHoliday` (one-off + recurring), and `SlaPolicy` schema, migrations, CRUD APIs, and timezone-aware calculator (`slaCalculator.ts`).
 - [x] **FR-2.02 SLA clock & Fake Clock (Week 2 Foundation):** `TicketSla` attachment, `ON_HOLD` pause/resume deadline recalculation, and `ClockProvider` (`FakeClock` + `/api/v1/admin/clock/*` with production `403` guard).
 - [x] **FR-2.03 Breach handling delayed jobs (Week 2 Foundation):** Delayed BullMQ `slaWarningQueue` (75%) and `slaEscalationQueue` (100%) + `slaRecoverySweepQueue`, each re-checking live DB ticket status & `TicketSla.version` before acting.
-- [ ] **FR-2.04 Routing rules (Week 3):** Ordered JSON routing rules evaluated on incoming tickets (`RoutingRule`).
-- [ ] **FR-2.05 Rule testing (Week 3):** Interactive dry-run tester API & UI (`POST /api/v1/routing-rules/dry-run`) showing matched rules without mutating data.
-- [ ] **FR-2.06 Assignment strategies (Week 3):** Team-level `ROUND_ROBIN` (row-locked cursor) and `LEAST_LOADED` technician assignment (`TechnicianTeam`).
-- [ ] **FR-2.07 Satisfaction survey (Week 3):** Resolution satisfaction survey with a one-click rating link protected by an HMAC-SHA256 signed, single-use token.
+- [x] **FR-2.04 Routing rules (Week 3):** Ordered JSON routing rules evaluated on incoming tickets (`RoutingRule`, `RoutingService`, `TICKET_ROUTED` audit event).
+- [x] **FR-2.05 Rule testing (Week 3):** Interactive dry-run tester API (`POST /api/v1/routing-rules/dry-run`) and Admin UI panel (`RoutingAdminPanel.tsx`) showing matched rules without mutating data.
+- [x] **FR-2.06 Assignment strategies (Week 3):** Team-level `ROUND_ROBIN` (PostgreSQL `FOR UPDATE` row-locked cursor) and `LEAST_LOADED` technician assignment (`TechnicianTeam`, `POST /api/v1/tickets/:id/auto-assign`).
+- [x] **FR-2.07 Satisfaction survey (Week 3):** Resolution satisfaction survey with a one-click rating link protected by an HMAC-SHA256 signed, single-use token (`SatisfactionSurvey`, `GET /api/v1/surveys/rate`, `410` on replay).
 - [x] **FR-2.08 Client-specific rule — Sablewood Cold Storage (Week 2 Core):** Per-warehouse `PropertyShutdownWindow` table (supporting daytime & overnight midnight-crossing defrost windows); SLA clocks pause during site shutdowns and tickets raised during shutdown start at shutdown end, verified by automated Fake Clock tests.
 
 ---

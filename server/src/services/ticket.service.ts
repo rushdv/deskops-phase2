@@ -7,6 +7,8 @@ import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
 import { SlaService } from './sla.service.js';
 import { RoutingService } from './routing.service.js';
+import { TeamService } from './team.service.js';
+import { SurveyService } from './survey.service.js';
 import { clock } from '../lib/clock.js';
 
 export interface CreateTicketDTO {
@@ -114,6 +116,52 @@ export class TicketService {
           created.teamId = routingOutcome.teamId;
         }
         created.matchedRuleId = routingOutcome.matchedRuleId;
+
+        if (routingOutcome.autoAssign && routingOutcome.teamId) {
+          const requireHazard = RuleInterceptor.isHazardTicket({
+            title: created.title,
+            description: created.description,
+            category: created.category,
+          });
+          const selectedTech = await TeamService.selectTechnicianFromTeam(
+            tx,
+            tenant.organisationId,
+            routingOutcome.teamId,
+            {
+              propertyId: created.propertyId,
+              strategyOverride: routingOutcome.assignmentStrategy ?? undefined,
+              requireHazardSkill: requireHazard,
+            }
+          );
+          if (selectedTech) {
+            await tx.ticket.updateMany({
+              where: { id: created.id, organisationId: tenant.organisationId },
+              data: {
+                assignedTechnicianId: selectedTech.userId,
+                status: TicketStatus.ASSIGNED,
+              },
+            });
+            created.assignedTechnicianId = selectedTech.userId;
+            created.status = TicketStatus.ASSIGNED;
+            await tx.ticketEvent.create({
+              data: {
+                organisationId: tenant.organisationId,
+                ticketId: created.id,
+                actorId: user.userId,
+                eventType: TicketEventType.ASSIGNMENT,
+                fromStatus: TicketStatus.NEW,
+                toStatus: TicketStatus.ASSIGNED,
+                metadata: {
+                  teamId: routingOutcome.teamId,
+                  strategy: selectedTech.strategy,
+                  assignedTechnicianId: selectedTech.userId,
+                  assignedTechnicianName: selectedTech.name,
+                  autoAssignedByRule: routingOutcome.matchedRuleId,
+                },
+              },
+            });
+          }
+        }
       }
 
       const attachedSla = await SlaService.attachSlaForTicket(
@@ -472,6 +520,14 @@ export class TicketService {
         newStatus: targetStatus,
         firstResponded: user.role !== RoleName.RESIDENT,
       });
+      if (targetStatus === TicketStatus.RESOLVED) {
+        await SurveyService.createSurveyForResolvedTicket(
+          tenant.organisationId,
+          updated.id,
+          ticket.createdById,
+          user.userId
+        ).catch(() => null);
+      }
       emitTicketEvent(tenant.organisationId, updated.id, 'ticket:updated', {
         ticketId: updated.id,
         status: updated.status,

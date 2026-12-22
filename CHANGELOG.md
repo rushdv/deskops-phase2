@@ -17,6 +17,14 @@ All notable changes to DeskOps are documented in this file using [Conventional C
 - Implemented timezone-aware `slaCalculator.ts` (weekends, one-off & recurring holidays, and overnight/daytime per-warehouse shutdown window subtraction), `ClockProvider` (`FakeClock` + `/api/v1/admin/clock/*` with production `403` guard), Calendar/Holiday/Shutdown/SLA Policy APIs, and Sablewood Cold Storage seed data.
 - Added delayed BullMQ `slaWarningQueue` (75%), `slaEscalationQueue` (100%), and `slaRecoverySweepQueue` workers with live DB ticket-state & `TicketSla.version` re-check before acting, `ON_HOLD` pause/resume synchronization, and 19 new automated Phase 2 tests (`slaClock.test.ts`, `calendarAndShutdown.test.ts`, `slaJobs.test.ts`).
 
+### Added (Week 3 Core Flows & Routing)
+- Added dedicated `ON_HOLD` SLA pause/resume fake-clock tests (`server/tests/slaPauseResume.test.ts`, `FR-2.02`).
+- Added `slaJobScheduler` adapter and tests proving delayed BullMQ warning/escalation jobs cancel & reschedule on create, triage, `ON_HOLD`, resume, and resolve (`server/tests/slaReschedule.test.ts`, `FR-2.03`).
+- Added Prisma migration `20261222163701_add_routing_teams_and_surveys` (`TechnicianTeam`, `TechnicianTeamMember`, `RoutingRule`, `SatisfactionSurvey`) and idempotent seed data.
+- Implemented declarative JSON Routing Engine + read-only `/api/v1/routing-rules/dry-run` tester (`FR-2.04`, `FR-2.05`) and Admin UI panel (`client/src/components/RoutingAdminPanel.tsx`).
+- Implemented concurrency-safe `ROUND_ROBIN` (PostgreSQL `FOR UPDATE` row lock) and `LEAST_LOADED` team assignment (`FR-2.06`) plus signed single-use HMAC-SHA256 satisfaction surveys (`FR-2.07`).
+- Updated OpenAPI `/docs` (`2.0.0-beta.1`) and `.env.example` (`SURVEY_SIGNING_SECRET`).
+
 ## [1.0.0] - 2026-12-05
 ### Added
 - Multi-tenant PostgreSQL + Prisma schema (`organisations`, `properties`, `units`, `users`, `tickets`, `ticket_events`, `comments`, `attachments`, `watchers`, `notifications`) with composite tenant indexes.

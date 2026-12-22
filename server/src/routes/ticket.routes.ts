@@ -13,6 +13,10 @@ import {
   listTicketComments,
   createTicketComment,
 } from '../controllers/comment.controller.js';
+import {
+  autoAssignTicket,
+  autoAssignSchema,
+} from '../controllers/team.controller.js';
 import { authenticate } from '../middleware/auth.middleware.js';
 import { resolveTenant } from '../middleware/tenant.middleware.js';
 import { requireRoles } from '../middleware/rbac.middleware.js';
@@ -74,6 +78,12 @@ router.patch(
   requireRoles([RoleName.ORGANISATION_ADMIN]),
   validateBody(assignTicketSchema),
   assignTicket
+);
+router.post(
+  '/:id/auto-assign',
+  requireRoles([RoleName.ORGANISATION_ADMIN]),
+  validateBody(autoAssignSchema),
+  autoAssignTicket
 );
 router.patch(
   '/:id/status',
