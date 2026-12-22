@@ -1,4 +1,12 @@
-import { PrismaClient, RoleName, TicketPriority, TicketStatus, TicketEventType, TechTradeSkill } from '@prisma/client';
+import {
+  PrismaClient,
+  RoleName,
+  TicketPriority,
+  TicketStatus,
+  TicketEventType,
+  TechTradeSkill,
+  AssignmentStrategy,
+} from '@prisma/client';
 
 const prisma = new PrismaClient();
 // Bcrypt hash for 'Password123!' (cost factor 10)
@@ -737,6 +745,170 @@ async function main() {
       organisationId: sablewoodOrg.id,
       userId: swResident.id,
       unitId: swNorthBay.id,
+    },
+  });
+
+  // ---------------------------------------------------------------------------
+  // Week 3 Seed Data: Technician Teams & Declarative JSON Routing Rules
+  // ---------------------------------------------------------------------------
+  console.log('[Seed] Seeding Technician Teams & Routing Rules...');
+  const gfPlumbingTeam = await prisma.technicianTeam.upsert({
+    where: {
+      organisationId_slug: {
+        organisationId: org.id,
+        slug: 'plumbing-response',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      name: 'Plumbing Response Team',
+      slug: 'plumbing-response',
+      assignmentStrategy: AssignmentStrategy.ROUND_ROBIN,
+      roundRobinCursor: 0,
+      isActive: true,
+    },
+  });
+
+  const gfGeneralTeam = await prisma.technicianTeam.upsert({
+    where: {
+      organisationId_slug: {
+        organisationId: org.id,
+        slug: 'general-ops',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      name: 'General Operations Team',
+      slug: 'general-ops',
+      assignmentStrategy: AssignmentStrategy.LEAST_LOADED,
+      roundRobinCursor: 0,
+      isActive: true,
+    },
+  });
+
+  for (const [teamId, techList] of [
+    [gfPlumbingTeam.id, [techProfile.id, tech2Profile.id]],
+    [gfGeneralTeam.id, [techProfile.id, tech2Profile.id]],
+  ] as Array<[string, string[]]>) {
+    for (let idx = 0; idx < techList.length; idx += 1) {
+      await prisma.technicianTeamMember.upsert({
+        where: {
+          teamId_technicianId: {
+            teamId,
+            technicianId: techList[idx],
+          },
+        },
+        update: {},
+        create: {
+          organisationId: org.id,
+          teamId,
+          technicianId: techList[idx],
+          joinOrder: idx,
+        },
+      });
+    }
+  }
+
+  // Non-intrusive demo rule scoped to GF-CORP so Phase 1 GF-HGHTS tests stay unaffected
+  await prisma.routingRule.upsert({
+    where: {
+      organisationId_name: {
+        organisationId: org.id,
+        name: 'Corporate Tower Plumbing Priority',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: org.id,
+      name: 'Corporate Tower Plumbing Priority',
+      description: 'Route GF-CORP plumbing requests to Plumbing Response Team with HIGH priority.',
+      priority: 20,
+      isActive: true,
+      conditionsJson: {
+        match: 'ALL',
+        clauses: [
+          { field: 'category', operator: 'EQUALS', value: 'Plumbing' },
+          { field: 'propertyCode', operator: 'EQUALS', value: 'GF-CORP' },
+        ],
+      },
+      actionsJson: {
+        assignTeamSlug: 'plumbing-response',
+        assignmentStrategy: 'ROUND_ROBIN',
+        setPriority: 'HIGH',
+        autoAssign: false,
+        stopProcessing: true,
+      },
+    },
+  });
+
+  const swTechProfile = await prisma.technicianProfile.findUniqueOrThrow({
+    where: { userId: swTech.id },
+  });
+
+  const swColdTeam = await prisma.technicianTeam.upsert({
+    where: {
+      organisationId_slug: {
+        organisationId: sablewoodOrg.id,
+        slug: 'cold-chain-engineers',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      name: 'Cold Chain Engineers',
+      slug: 'cold-chain-engineers',
+      assignmentStrategy: AssignmentStrategy.LEAST_LOADED,
+      roundRobinCursor: 0,
+      isActive: true,
+    },
+  });
+
+  await prisma.technicianTeamMember.upsert({
+    where: {
+      teamId_technicianId: {
+        teamId: swColdTeam.id,
+        technicianId: swTechProfile.id,
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      teamId: swColdTeam.id,
+      technicianId: swTechProfile.id,
+      joinOrder: 0,
+    },
+  });
+
+  await prisma.routingRule.upsert({
+    where: {
+      organisationId_name: {
+        organisationId: sablewoodOrg.id,
+        name: 'Sablewood North Refrigeration Urgent',
+      },
+    },
+    update: {},
+    create: {
+      organisationId: sablewoodOrg.id,
+      name: 'Sablewood North Refrigeration Urgent',
+      description: 'Route SW-NORTH HVAC alerts to Cold Chain Engineers while keeping defrost shutdown pauses.',
+      priority: 10,
+      isActive: true,
+      conditionsJson: {
+        match: 'ALL',
+        clauses: [
+          { field: 'propertyCode', operator: 'EQUALS', value: 'SW-NORTH' },
+          { field: 'category', operator: 'EQUALS', value: 'HVAC' },
+        ],
+      },
+      actionsJson: {
+        assignTeamSlug: 'cold-chain-engineers',
+        assignmentStrategy: 'LEAST_LOADED',
+        setPriority: 'URGENT',
+        autoAssign: false,
+        stopProcessing: true,
+      },
     },
   });
 

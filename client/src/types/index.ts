@@ -102,3 +102,80 @@ export interface BackendHealth {
   uptime: number;
   environment: string;
 }
+
+export type AssignmentStrategy = 'ROUND_ROBIN' | 'LEAST_LOADED';
+
+export interface RoutingRule {
+  id: string;
+  name: string;
+  description?: string | null;
+  priority: number;
+  isActive: boolean;
+  conditionsJson: {
+    match: 'ALL' | 'ANY';
+    clauses: Array<{
+      field: string;
+      operator: string;
+      value: string | string[];
+    }>;
+  };
+  actionsJson: {
+    assignTeamId?: string;
+    assignTeamSlug?: string;
+    assignmentStrategy?: AssignmentStrategy;
+    setPriority?: TicketPriority;
+    autoAssign?: boolean;
+    stopProcessing?: boolean;
+  };
+  createdAt: string;
+}
+
+export interface RoutingDryRunResult {
+  candidate: {
+    propertyId: string;
+    propertyCode: string;
+    category: string;
+    priority: TicketPriority;
+    title: string;
+    description: string;
+  };
+  matchedRule: { id: string; name: string; priority: number } | null;
+  evaluatedRules: Array<{
+    ruleId: string;
+    name: string;
+    priority: number;
+    matched: boolean;
+    clauseResults: Array<{
+      field: string;
+      operator: string;
+      expected: string | string[];
+      actual: string;
+      matched: boolean;
+    }>;
+  }>;
+  simulatedActions: {
+    teamId: string | null;
+    teamName: string | null;
+    teamSlug: string | null;
+    assignmentStrategy: AssignmentStrategy | null;
+    autoAssign: boolean;
+    finalPriority: TicketPriority;
+  } | null;
+}
+
+export interface TechnicianTeam {
+  id: string;
+  name: string;
+  slug: string;
+  assignmentStrategy: AssignmentStrategy;
+  roundRobinCursor: number;
+  isActive: boolean;
+  members: Array<{
+    id: string;
+    joinOrder: number;
+    technician: {
+      id: string;
+      user: { id: string; name: string; email: string };
+    };
+  }>;
+}

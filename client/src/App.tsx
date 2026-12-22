@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, setAuthToken } from './services/api.service';
 import { connectSocket, disconnectSocket } from './services/socket.service';
 import { Ticket, TicketComment, CommentVisibility, Property, TechnicianSummary, UserSession, TicketStatus, TicketPriority } from './types';
+import { RoutingAdminPanel } from './components/RoutingAdminPanel';
 
 
 
@@ -24,7 +25,7 @@ export const App: React.FC = () => {
   const [mergeDuplicateId, setMergeDuplicateId] = useState<string>('');
 
   // Admin tabs & operational views (NFR-06, NFR-09)
-  const [activeTab, setActiveTab] = useState<'tickets' | 'analytics' | 'audit' | 'dlq'>('tickets');
+  const [activeTab, setActiveTab] = useState<'tickets' | 'analytics' | 'audit' | 'dlq' | 'routing'>('tickets');
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [dlqState, setDlqState] = useState<{ redisAvailable: boolean; jobs: any[] }>({ redisAvailable: false, jobs: [] });
   const [analytics, setAnalytics] = useState<any>(null);
@@ -432,6 +433,21 @@ export const App: React.FC = () => {
           >
             🏠 Rachel Resident
           </button>
+          <button
+            onClick={() => loginAs('admin@sablewood.com')}
+            style={{
+              padding: '0.4rem 0.75rem',
+              borderRadius: '6px',
+              border: currentUser?.email === 'admin@sablewood.com' ? '2px solid #0f766e' : '1px solid #cbd5e1',
+              backgroundColor: currentUser?.email === 'admin@sablewood.com' ? '#ccfbf1' : '#ffffff',
+              color: '#1e293b',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: '0.75rem',
+            }}
+          >
+            ❄️ Farhan (Sablewood)
+          </button>
           {currentUser && (
             <button
               onClick={logout}
@@ -483,7 +499,7 @@ export const App: React.FC = () => {
             </h2>
             <p style={{ margin: '0.25rem 0 0 0', color: '#64748b', fontSize: '0.875rem' }}>
               {currentUser ? (
-                <>Logged in as <strong>{currentUser.name}</strong> ({currentUser.role}) &bull; Tenant: Greenfield Facilities</>
+                <>Logged in as <strong>{currentUser.name}</strong> ({currentUser.role}) &bull; Tenant: {currentUser.email.endsWith('@sablewood.com') ? 'Sablewood Cold Storage' : 'Greenfield Facilities'}</>
               ) : (
                 <>Please start backend on port 5000 (<code>cd server && npm run dev</code>) and click a user above to load tickets.</>
               )}
@@ -606,6 +622,21 @@ export const App: React.FC = () => {
               ⚙️ Dead-Letter Queue
             </button>
             <button
+              onClick={() => setActiveTab('routing')}
+              style={{
+                padding: '0.45rem 0.9rem',
+                borderRadius: '6px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: activeTab === 'routing' ? '#2563eb' : '#ffffff',
+                color: activeTab === 'routing' ? '#ffffff' : '#1e293b',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '0.8rem',
+              }}
+            >
+              🔀 Routing & Teams
+            </button>
+            <button
               onClick={() => setShowMergeModal(true)}
               style={{
                 padding: '0.45rem 0.9rem',
@@ -622,6 +653,11 @@ export const App: React.FC = () => {
               🔀 Merge Duplicate (CR-1)
             </button>
           </div>
+        )}
+
+        {/* Admin Routing Rules & Dry-Run Tester Panel (FR-2.04, FR-2.05, FR-2.06) */}
+        {activeTab === 'routing' && currentUser?.role === 'ORGANISATION_ADMIN' && (
+          <RoutingAdminPanel properties={properties} onError={(msg) => setError(msg)} />
         )}
 
         {/* Admin Analytics Panel */}

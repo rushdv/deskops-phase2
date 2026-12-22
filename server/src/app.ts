@@ -64,6 +64,10 @@ import { calendarRouter, slaPolicyRouter } from './routes/calendar.routes.js';
 app.use(`${config.apiPrefix}/calendars`, calendarRouter);
 app.use(`${config.apiPrefix}/sla-policies`, slaPolicyRouter);
 
+// Declarative JSON Routing Rules Routes: /api/v1/routing-rules (FR-2.04, FR-2.05)
+import routingRoutes from './routes/routing.routes.js';
+app.use(`${config.apiPrefix}/routing-rules`, routingRoutes);
+
 // Attachment Routes: /api/v1/attachments
 import attachmentRoutes from './routes/attachment.routes.js';
 app.use(`${config.apiPrefix}/attachments`, attachmentRoutes);

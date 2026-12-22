@@ -81,6 +81,17 @@ enum TechTradeSkill {
   HAZARD
 }
 
+enum AssignmentStrategy {
+  ROUND_ROBIN
+  LEAST_LOADED
+}
+
+enum SurveyStatus {
+  PENDING
+  COMPLETED
+  EXPIRED
+}
+
 // -----------------------------------------------------------------------------
 // Core Multi-Tenant & RBAC Models
 // -----------------------------------------------------------------------------
@@ -109,6 +120,10 @@ model Organisation {
   propertyShutdownWindows PropertyShutdownWindow[]
   slaPolicies             SlaPolicy[]
   ticketSlas              TicketSla[]
+  technicianTeams         TechnicianTeam[]
+  technicianTeamMembers   TechnicianTeamMember[]
+  routingRules            RoutingRule[]
+  satisfactionSurveys     SatisfactionSurvey[]
 
   @@map("organisations")
 }
@@ -230,6 +245,7 @@ model TechnicianProfile {
 
   skills           TechnicianSkill[]
   coverages        PropertyTechnicianCoverage[]
+  teamMemberships  TechnicianTeamMember[]
 
   @@index([organisationId])
   @@map("technician_profiles")
@@ -281,21 +297,27 @@ model Ticket {
   priority             TicketPriority @default(MEDIUM)
   status               TicketStatus   @default(NEW)
   mergedIntoTicketId   String?
+  teamId               String?
+  team                 TechnicianTeam?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  matchedRuleId        String?
+  matchedRule          RoutingRule?        @relation(fields: [matchedRuleId], references: [id], onDelete: SetNull)
   firstRespondedAt     DateTime?
   resolvedAt           DateTime?
   closedAt             DateTime?
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
   events               TicketEvent[]
   comments             Comment[]
   attachments          Attachment[]
   watchers             Watcher[]
   sla                  TicketSla?
+  survey               SatisfactionSurvey?
 
   @@unique([organisationId, ticketNumber])
   @@index([organisationId, status])
   @@index([assignedTechnicianId])
+  @@index([teamId])
   @@index([propertyId])
   @@index([unitId])
   @@map("tickets")
@@ -506,4 +528,84 @@ model TicketSla {
   @@index([organisationId, firstResponseStatus, firstResponseDueAt])
   @@index([organisationId, resolutionStatus, resolutionDueAt])
   @@map("ticket_slas")
+}
+
+// -----------------------------------------------------------------------------
+// Week 3: Technician Teams, Declarative Routing Rules & Satisfaction Surveys
+// -----------------------------------------------------------------------------
+
+model TechnicianTeam {
+  id                 String                 @id @default(uuid())
+  organisationId     String
+  organisation       Organisation           @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name               String
+  slug               String
+  assignmentStrategy AssignmentStrategy     @default(ROUND_ROBIN)
+  roundRobinCursor   Int                    @default(0)
+  onCallTechnicianId String?
+  isActive           Boolean                @default(true)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  members            TechnicianTeamMember[]
+  tickets            Ticket[]
+
+  @@unique([organisationId, slug])
+  @@index([organisationId, isActive])
+  @@map("technician_teams")
+}
+
+model TechnicianTeamMember {
+  id             String            @id @default(uuid())
+  organisationId String
+  organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  teamId         String
+  team           TechnicianTeam    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  technicianId   String
+  technician     TechnicianProfile @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  joinOrder      Int               @default(0)
+  createdAt      DateTime          @default(now())
+
+  @@unique([teamId, technicianId])
+  @@index([organisationId, teamId])
+  @@map("technician_team_members")
+}
+
+model RoutingRule {
+  id             String       @id @default(uuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  priority       Int          @default(100)
+  isActive       Boolean      @default(true)
+  conditionsJson Json
+  actionsJson    Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  matchedTickets Ticket[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId, isActive, priority])
+  @@map("routing_rules")
+}
+
+model SatisfactionSurvey {
+  id             String       @id @default(uuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  ticketId       String       @unique
+  ticket         Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  residentId     String
+  tokenHash      String       @unique
+  status         SurveyStatus @default(PENDING)
+  rating         Int?
+  comment        String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organisationId, status])
+  @@map("satisfaction_surveys")
 }

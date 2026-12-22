@@ -1,4 +1,15 @@
-﻿import { Ticket, TicketComment, CommentVisibility, Property, TechnicianSummary, UserSession } from '../types';
+﻿import {
+  Ticket,
+  TicketComment,
+  CommentVisibility,
+  Property,
+  TechnicianSummary,
+  UserSession,
+  RoutingRule,
+  RoutingDryRunResult,
+  TechnicianTeam,
+  AssignmentStrategy,
+} from '../types';
 let authToken: string | null = localStorage.getItem('deskops_token');
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const apiUrl = (path: string) => `${API_BASE}${path}`;
@@ -211,6 +222,102 @@ export const api = {
     const res = await fetch(apiUrl('/api/v1/analytics/summary'), { headers: authHeaders() });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch analytics');
+    return json.data;
+  },
+
+  async getRoutingRules(): Promise<RoutingRule[]> {
+    const res = await fetch(apiUrl('/api/v1/routing-rules'), { headers: authHeaders() });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch routing rules');
+    return json.data;
+  },
+
+  async createRoutingRule(payload: {
+    name: string;
+    description?: string;
+    priority: number;
+    isActive?: boolean;
+    conditionsJson: unknown;
+    actionsJson: unknown;
+  }): Promise<RoutingRule> {
+    const res = await fetch(apiUrl('/api/v1/routing-rules'), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to create routing rule');
+    return json.data;
+  },
+
+  async updateRoutingRule(id: string, payload: Partial<{ isActive: boolean; priority: number }>): Promise<RoutingRule> {
+    const res = await fetch(apiUrl(`/api/v1/routing-rules/${id}`), {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to update routing rule');
+    return json.data;
+  },
+
+  async deleteRoutingRule(id: string): Promise<void> {
+    const res = await fetch(apiUrl(`/api/v1/routing-rules/${id}`), {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to delete routing rule');
+  },
+
+  async dryRunRoutingRules(payload: {
+    propertyId?: string;
+    propertyCode?: string;
+    category: string;
+    priority: string;
+    title: string;
+    description: string;
+  }): Promise<RoutingDryRunResult> {
+    const res = await fetch(apiUrl('/api/v1/routing-rules/dry-run'), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to dry-run routing rules');
+    return json.data;
+  },
+
+  async getTeams(): Promise<TechnicianTeam[]> {
+    const res = await fetch(apiUrl('/api/v1/teams'), { headers: authHeaders() });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to fetch teams');
+    return json.data;
+  },
+
+  async createTeam(payload: {
+    name: string;
+    slug: string;
+    assignmentStrategy: AssignmentStrategy;
+  }): Promise<TechnicianTeam> {
+    const res = await fetch(apiUrl('/api/v1/teams'), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to create team');
+    return json.data;
+  },
+
+  async autoAssignTicket(ticketId: string, teamId: string, strategy?: AssignmentStrategy): Promise<any> {
+    const res = await fetch(apiUrl(`/api/v1/tickets/${ticketId}/auto-assign`), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ teamId, ...(strategy ? { strategy } : {}) }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error?.message || 'Failed to auto-assign ticket');
     return json.data;
   },
 };

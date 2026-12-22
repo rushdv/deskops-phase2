@@ -6,6 +6,7 @@ import { UserSessionPayload, TenantContext } from '../types/auth.js';
 import { TicketStateMachine } from './ticketStateMachine.js';
 import { RuleInterceptor } from './ruleInterceptor.js';
 import { SlaService } from './sla.service.js';
+import { RoutingService } from './routing.service.js';
 import { clock } from '../lib/clock.js';
 
 export interface CreateTicketDTO {
@@ -97,6 +98,23 @@ export class TicketService {
           },
         },
       });
+
+      // Evaluate ordered JSON Routing Rules (FR-2.04) before SLA attachment
+      const routingOutcome = await RoutingService.applyRoutingOnCreate(
+        tx,
+        tenant.organisationId,
+        created,
+        created.property.code,
+        user.userId
+      );
+
+      if (routingOutcome) {
+        created.priority = routingOutcome.finalPriority;
+        if (routingOutcome.teamId) {
+          created.teamId = routingOutcome.teamId;
+        }
+        created.matchedRuleId = routingOutcome.matchedRuleId;
+      }
 
       const attachedSla = await SlaService.attachSlaForTicket(
         tx,
