@@ -81,7 +81,7 @@ describe('FR-2.02, FR-2.03, FR-2.08 & AC-2.2: Delayed BullMQ SLA Jobs, State Re-
         unitId: swNorthUnitId,
         title: 'Evaporator fan alarm in Bay N1',
         description: 'Fan vibration detected during defrost cycle.',
-        category: 'HVAC',
+        category: 'Carpentry',
         priority: TicketPriority.HIGH,
       });
 
