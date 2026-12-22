@@ -155,7 +155,7 @@ export const scheduleSlaWarningJob = async (
 ): Promise<string | null> => {
   const jobId = `warn-${data.ticketSlaId}-${data.metric}-v${data.slaVersion}`;
   if (isTestRedisUnavailable()) {
-    return null;
+    return jobId;
   }
 
   try {
@@ -181,7 +181,7 @@ export const scheduleSlaEscalationJob = async (
 ): Promise<string | null> => {
   const jobId = `breach-${data.ticketSlaId}-${data.metric}-v${data.slaVersion}`;
   if (isTestRedisUnavailable()) {
-    return null;
+    return jobId;
   }
 
   try {
@@ -220,6 +220,16 @@ export const cancelSlaJob = async (
       console.warn(`[Queue] Could not remove ${queueName} job ${jobId}:`, (err as Error).message);
     }
   }
+};
+
+/**
+ * Spyable scheduler adapter used by SlaService so delayed job cancellation and
+ * rescheduling on every ticket update can be verified directly in tests (FR-2.03).
+ */
+export const slaJobScheduler = {
+  scheduleWarning: scheduleSlaWarningJob,
+  scheduleEscalation: scheduleSlaEscalationJob,
+  cancel: cancelSlaJob,
 };
 
 /**

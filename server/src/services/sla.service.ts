@@ -1,11 +1,7 @@
 import { Prisma, SlaBreachStatus, TicketEventType, TicketPriority, TicketStatus } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { clock } from '../lib/clock.js';
-import {
-  cancelSlaJob,
-  scheduleSlaEscalationJob,
-  scheduleSlaWarningJob,
-} from '../lib/queues.js';
+import { slaJobScheduler } from '../lib/queues.js';
 import {
   SlaCalendarContext,
   WeeklySchedule,
@@ -226,10 +222,10 @@ export class SlaService {
     resolutionBreachJobId: string | null;
   }): Promise<void> {
     await Promise.all([
-      cancelSlaJob('slaWarningQueue', ticketSla.firstResponseWarnJobId),
-      cancelSlaJob('slaEscalationQueue', ticketSla.firstResponseBreachJobId),
-      cancelSlaJob('slaWarningQueue', ticketSla.resolutionWarnJobId),
-      cancelSlaJob('slaEscalationQueue', ticketSla.resolutionBreachJobId),
+      slaJobScheduler.cancel('slaWarningQueue', ticketSla.firstResponseWarnJobId),
+      slaJobScheduler.cancel('slaEscalationQueue', ticketSla.firstResponseBreachJobId),
+      slaJobScheduler.cancel('slaWarningQueue', ticketSla.resolutionWarnJobId),
+      slaJobScheduler.cancel('slaEscalationQueue', ticketSla.resolutionBreachJobId),
     ]);
 
     const nowMs = clock.now().getTime();
@@ -244,7 +240,7 @@ export class SlaService {
         ticketSla.firstResponseStatus === SlaBreachStatus.WARNING)
     ) {
       if (ticketSla.firstResponseStatus === SlaBreachStatus.ON_TRACK && ticketSla.firstResponseWarningAt) {
-        firstResponseWarnJobId = await scheduleSlaWarningJob(
+        firstResponseWarnJobId = await slaJobScheduler.scheduleWarning(
           {
             organisationId: ticketSla.organisationId,
             ticketId: ticketSla.ticketId,
@@ -255,7 +251,7 @@ export class SlaService {
           ticketSla.firstResponseWarningAt.getTime() - nowMs
         );
       }
-      firstResponseBreachJobId = await scheduleSlaEscalationJob(
+      firstResponseBreachJobId = await slaJobScheduler.scheduleEscalation(
         {
           organisationId: ticketSla.organisationId,
           ticketId: ticketSla.ticketId,
@@ -273,7 +269,7 @@ export class SlaService {
         ticketSla.resolutionStatus === SlaBreachStatus.WARNING)
     ) {
       if (ticketSla.resolutionStatus === SlaBreachStatus.ON_TRACK && ticketSla.resolutionWarningAt) {
-        resolutionWarnJobId = await scheduleSlaWarningJob(
+        resolutionWarnJobId = await slaJobScheduler.scheduleWarning(
           {
             organisationId: ticketSla.organisationId,
             ticketId: ticketSla.ticketId,
@@ -284,7 +280,7 @@ export class SlaService {
           ticketSla.resolutionWarningAt.getTime() - nowMs
         );
       }
-      resolutionBreachJobId = await scheduleSlaEscalationJob(
+      resolutionBreachJobId = await slaJobScheduler.scheduleEscalation(
         {
           organisationId: ticketSla.organisationId,
           ticketId: ticketSla.ticketId,
